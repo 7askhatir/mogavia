@@ -627,6 +627,11 @@
     }
   }
 
+  function getSelectedPaymentMethod(form) {
+    var checked = form.querySelector('input[name="paymentMethod"]:checked');
+    return checked ? checked.value : "virement";
+  }
+
   function collectRequest(form) {
     var from = form.querySelector('[name="pickup"]').value;
     var to = form.querySelector('[name="destination"]').value;
@@ -649,11 +654,18 @@
       price: price,
       priceLabel: formatPrice(price),
       currency: config.currency || "EUR",
+      paymentMethod: getSelectedPaymentMethod(form),
       fullname: form.querySelector('[name="fullname"]').value.trim(),
       email: form.querySelector('[name="email"]').value.trim(),
       phone: form.querySelector('[name="phone"]').value.trim(),
       notes: notes
     };
+  }
+
+  function paymentMethodLabel(method) {
+    if (method === "cash") return "Cash (pay the driver directly)";
+    if (method === "virement" || method === "transfer") return "Virement (bank transfer)";
+    return "Pay by card (secure online payment)";
   }
 
   function buildMessage(request, mode) {
@@ -665,6 +677,7 @@
       pax: passengerLabel(request.passengers),
       vehicle: request.vehicleLabel,
       price: request.priceLabel,
+      paymentMethod: paymentMethodLabel(request.paymentMethod),
       name: request.fullname,
       phone: request.phone,
       email: request.email,
@@ -673,17 +686,23 @@
     };
 
     if (mode === "email") {
-      return {
-        subject: t("booking.emailSubject", "Private transfer request {ref}", variables),
-        body: t("booking.emailBody",
-          "Hello Taxi Tours Essaouira,\n\nI would like to confirm this transfer request.\n\nReference: {ref}\nRoute: {route}\nDate: {date} at {time}\nPassengers: {pax}\nVehicle: {vehicle}\nIndicative price: {price}\nName: {name}\nPhone: {phone}\nEmail: {email}\nNotes: {notes}\n\nThank you.",
-          variables)
-      };
+      var subject = t("booking.emailSubject", "Private transfer request {ref}", variables);
+      var body = t("booking.emailBody",
+        "Hello Taxi Tours Essaouira,\n\nI would like to confirm this transfer request.\n\nReference: {ref}\nRoute: {route}\nDate: {date} at {time}\nPassengers: {pax}\nVehicle: {vehicle}\nIndicative price: {price}\nPayment method: {paymentMethod}\nName: {name}\nPhone: {phone}\nEmail: {email}\nNotes: {notes}\n\nThank you.",
+        variables);
+      if (body.indexOf(variables.paymentMethod) === -1) {
+        body += "\nPayment method: " + variables.paymentMethod;
+      }
+      return { subject: subject, body: body };
     }
 
-    return t("booking.whatsappMessage",
-      "Hello Taxi Tours Essaouira, I would like to confirm this transfer request:\n\nReference: {ref}\nRoute: {route}\nDate: {date} at {time}\nPassengers: {pax}\nVehicle: {vehicle}\nIndicative price: {price}\nName: {name}\nPhone: {phone}\nNotes: {notes}",
+    var msg = t("booking.whatsappMessage",
+      "Hello Taxi Tours Essaouira, I would like to confirm this transfer request:\n\nReference: {ref}\nRoute: {route}\nDate: {date} at {time}\nPassengers: {pax}\nVehicle: {vehicle}\nIndicative price: {price}\nPayment method: {paymentMethod}\nName: {name}\nPhone: {phone}\nNotes: {notes}",
       variables);
+    if (msg.indexOf(variables.paymentMethod) === -1) {
+      msg += "\nPayment method: " + variables.paymentMethod;
+    }
+    return msg;
   }
 
   function whatsappLink(message) {
@@ -726,6 +745,7 @@
       addDialogRow(summary, t("booking.summary.passengers", "Passengers"), passengerLabel(request.passengers));
       addDialogRow(summary, t("booking.summary.vehicle", "Vehicle"), request.vehicleLabel);
       addDialogRow(summary, t("booking.summary.total", "Indicative total"), request.priceLabel);
+      addDialogRow(summary, t("booking.summary.paymentMethod", "Payment method"), paymentMethodLabel(request.paymentMethod));
     }
 
     if (waLink) waLink.href = whatsappLink(buildMessage(request, "whatsapp"));
@@ -771,6 +791,32 @@
     return true;
   }
 
+  function syncPaymentMethodUI(form) {
+    var method = getSelectedPaymentMethod(form);
+    form.querySelectorAll('.payment-method').forEach(function (option) {
+      var radio = option.querySelector('input[name="paymentMethod"]');
+      option.classList.toggle('is-selected', !!(radio && radio.checked));
+    });
+    var cardDetails = form.querySelector('[data-payment-card-details]');
+    var note = form.querySelector('[data-payment-method-note]');
+    var payBtn = form.querySelector('[data-payment-submit]');
+    var waBtn = form.querySelector('[data-whatsapp-request]');
+    var isCard = method === 'card';
+    if (cardDetails) cardDetails.hidden = !isCard;
+    if (note) {
+      note.hidden = isCard;
+      note.textContent = method === 'cash'
+        ? "You’ll pay the driver directly in cash at pickup or drop-off."
+        : "You can pay by bank transfer (virement). We’ll confirm the details after your request.";
+    }
+    if (payBtn) payBtn.hidden = !isCard;
+    if (waBtn) {
+      waBtn.classList.toggle('btn--primary', !isCard);
+      waBtn.classList.toggle('btn--secondary', isCard);
+      waBtn.style.marginTop = isCard ? '10px' : '0';
+    }
+  }
+
   function applyUrlPrefill(form) {
     var params = new URLSearchParams(window.location.search);
     var from = params.get("from") || params.get("pickup");
@@ -781,6 +827,7 @@
     var luggage = params.get("luggage");
     var vehicleLabel = params.get("vehicleLabel") || params.get("vehicleId");
     var price = params.get("price");
+    var paymentMethod = params.get("paymentMethod");
 
     var pickupSelect = form.querySelector('[name="pickup"]');
     var destSelect = form.querySelector('[name="destination"]');
@@ -796,6 +843,10 @@
     if (date && date >= todayISO()) form.querySelector('[name="date"]').value = date;
     if (pax && Number(pax) >= 1 && Number(pax) <= 40) form.querySelector('[name="passengers"]').value = String(Number(pax));
     if (time && /^\d{2}:\d{2}$/.test(time)) form.querySelector('[name="time"]').value = time;
+    if (paymentMethod === 'card' || paymentMethod === 'cash' || paymentMethod === 'virement' || paymentMethod === 'transfer') {
+      var pmRadio = form.querySelector('input[name="paymentMethod"][value="' + paymentMethod + '"]');
+      if (pmRadio) pmRadio.checked = true;
+    }
 
     var notes = form.querySelector('[name="notes"]');
     if (notes && !notes.value) {
@@ -818,6 +869,7 @@
     renderVehicleOptions(form.querySelector("[data-vehicle-options]"));
     applyUrlPrefill(form);
     updateBookingView(form);
+    syncPaymentMethodUI(form);
 
     form.addEventListener("change", function (event) {
       var name = event.target.getAttribute("name");
@@ -828,6 +880,9 @@
           option.classList.toggle("is-selected", Boolean(radio && radio.checked));
         });
       }
+      if (event.target.name === "paymentMethod") {
+        syncPaymentMethodUI(form);
+      }
       updateBookingView(form);
     });
 
@@ -837,8 +892,7 @@
       if (name === "passengers") updateBookingView(form);
     });
 
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
+    function submitWhatsAppRequest() {
       initDialog();
       var invalid = validateBooking(form);
       if (invalid.length) {
@@ -846,19 +900,29 @@
         if (first && typeof first.focus === "function") first.focus();
         return;
       }
-
       var request = collectRequest(form);
       saveRequest(request);
       openConfirmation(request);
-
       var status = form.querySelector("[data-booking-status]");
       if (status) {
         status.textContent = t("booking.statusSaved", "Your request has been prepared. Confirmation is complete when we reply on WhatsApp or email.");
         status.classList.add("form-status--ok");
         status.hidden = false;
       }
-
       document.dispatchEvent(new CustomEvent("tte:bookingrequest", { detail: request }));
+    }
+
+    var waBtn = form.querySelector("[data-whatsapp-request]");
+    if (waBtn) waBtn.addEventListener("click", function () { submitWhatsAppRequest(); });
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var method = getSelectedPaymentMethod(form);
+      if (method === "card" && window.TTE_PAYMENT && typeof window.TTE_PAYMENT.handleSubmit === "function") {
+        window.TTE_PAYMENT.handleSubmit(form, { validateBooking: validateBooking, collectRequest: collectRequest, saveRequest: saveRequest, initDialog: initDialog, openConfirmation: openConfirmation });
+        return;
+      }
+      submitWhatsAppRequest();
     });
   }
 

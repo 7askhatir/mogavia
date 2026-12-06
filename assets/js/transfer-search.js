@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   "use strict";
 
   var config = window.TTE_CONFIG || {};
@@ -19,21 +19,21 @@
   }
 
   function formatMoney(value) {
-    var sym = config.currencySymbol || "€";
+    var sym = config.currencySymbol || "â‚¬";
     var n = Number(value);
-    if (isNaN(n)) return "—";
+    if (isNaN(n)) return "â€”";
     return sym + n;
   }
 
   function formatDateTime(date, time) {
-    if (!date || !time) return "—";
+    if (!date || !time) return "â€”";
     try {
       var d = new Date(date + "T" + time + ":00");
       if (!isNaN(d.getTime())) {
         return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
       }
     } catch (e) {}
-    return date + " · " + time;
+    return date + " Â· " + time;
   }
 
   function parseParams() {
@@ -209,7 +209,7 @@
   function renderVehicleCard(vehicle, selectedId) {
     var price = finalPrice(vehicle);
     var isSelected = vehicle.id === selectedId;
-    var fees = Array.isArray(vehicle.includedFees) ? vehicle.includedFees.join(" · ") : "";
+    var fees = Array.isArray(vehicle.includedFees) ? vehicle.includedFees.join(" Â· ") : "";
     var name = vehicle.name + (vehicle.similar ? " or similar" : "");
     var discountHtml = vehicle.discount ? '<span class="vehicle-card__discount">Save ' + formatMoney(vehicle.discount) + '</span>' : '';
     var originalHtml = vehicle.discount ? '<span class="vehicle-card__price-old">' + formatMoney(vehicle.price) + '</span>' : '';
@@ -320,6 +320,62 @@
       var dtEl = qs("[data-results-datetime]", page);
       var paxEl = qs("[data-results-passengers]", page);
       var lugEl = qs("[data-results-luggage]", page);
+      if (pickupEl) pickupEl.textContent = state.from || "â€”";
+      if (dropEl) dropEl.textContent = state.to || "â€”";
+      if (dtEl) dtEl.textContent = formatDateTime(state.date, state.time);
+      if (paxEl) paxEl.textContent = state.passengers ? (state.passengers + (state.passengers === 1 ? " passenger" : " passengers")) : "â€”";
+      if (lugEl) lugEl.textContent = state.luggage ? (state.luggage + " item(s)") : "Not specified";
+
+      var est = (typeof data.estimateRoute === "function") ? data.estimateRoute(state.from, state.to) : {};
+      var routeEl = qs("[data-summary-route]", page);
+    }
+
+    function baseAvailable() {
+      return allVehicles.filter(capacityMatches);
+    }
+
+    var detailState = {
+      signboard: "",
+      meetGreet: true,
+      infant: 0,
+      child: 0,
+      booster: 0,
+      showMore: false,
+      paymentMethod: "virement"
+    };
+
+    var CHILD_SEAT_PRICES = { infant: 10, child: 10, booster: 8 };
+    var CHILD_SEATS = [
+      { key: "infant", name: "Infant Seat", age: "0–1 yrs", price: CHILD_SEAT_PRICES.infant },
+      { key: "child", name: "Child Seat", age: "1–4 yrs", price: CHILD_SEAT_PRICES.child },
+      { key: "booster", name: "Booster Seat", age: "4–8 yrs", price: CHILD_SEAT_PRICES.booster }
+    ];
+
+    function getSelectedVehicle() {
+      for (var i = 0; i < allVehicles.length; i++) {
+        if (allVehicles[i].id === state.vehicle) return allVehicles[i];
+      }
+      return null;
+    }
+
+    function extrasTotal() {
+      return (detailState.infant * CHILD_SEAT_PRICES.infant) + (detailState.child * CHILD_SEAT_PRICES.child) + (detailState.booster * CHILD_SEAT_PRICES.booster);
+    }
+
+    function totalPrice(vehicle) {
+      return finalPrice(vehicle) + extrasTotal();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function updateSummaryHeader() {
+      var pickupEl = qs("[data-results-pickup]", page);
+      var dropEl = qs("[data-results-dropoff]", page);
+      var dtEl = qs("[data-results-datetime]", page);
+      var paxEl = qs("[data-results-passengers]", page);
+      var lugEl = qs("[data-results-luggage]", page);
       if (pickupEl) pickupEl.textContent = state.from || "—";
       if (dropEl) dropEl.textContent = state.to || "—";
       if (dtEl) dtEl.textContent = formatDateTime(state.date, state.time);
@@ -349,11 +405,110 @@
       }
     }
 
+    function renderVehicleDetail(vehicle) {
+      var detailEl = qs("[data-vehicle-detail]", page);
+      if (!detailEl) return;
+      if (!vehicle) { detailEl.hidden = true; detailEl.innerHTML = ""; return; }
+      detailEl.hidden = false;
+
+      var base = finalPrice(vehicle);
+      var total = totalPrice(vehicle);
+      var name = vehicle.name + (vehicle.similar ? " or similar" : "");
+      var included = Array.isArray(vehicle.includedFees) ? vehicle.includedFees : [];
+      var discountPct = (vehicle.discount && vehicle.price) ? Math.round((Number(vehicle.discount) / Number(vehicle.price)) * 100) : 0;
+      var discountBadge = vehicle.discount ? '<span class="vehicle-detail__discount">Save ' + discountPct + '% (' + formatMoney(vehicle.discount) + ')</span>' : '';
+      var oldPrice = vehicle.discount ? '<span class="vehicle-detail__oldprice">' + formatMoney(vehicle.price) + '</span>' : '';
+      var models = vehicle.models || (vehicle.name + " or similar models");
+      var freeWait = vehicle.freeWaiting || "60 min airport pickup";
+      var compat = Number(state.passengers) <= Number(vehicle.maxPassengers)
+        ? '<span style="color:#1f7a57;font-weight:600">Compatible with your group (' + state.passengers + ' passenger' + (state.passengers === 1 ? '' : 's') + ')</span>'
+        : '<span style="color:#c65348;font-weight:600">Not compatible with your group</span>';
+
+      var feesHtml = included.map(function (f) {
+        return '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 12 4 4 10-10"/></svg><span>' + escapeHtml(f) + '</span></li>';
+      }).join('');
+
+      var seatsHtml = CHILD_SEATS.map(function (seat) {
+        var qty = detailState[seat.key] || 0;
+        var selected = qty > 0;
+        var control = selected
+          ? '<div class="qty" data-seat-qty="' + seat.key + '"><button type="button" class="qty__btn" data-seat-dec="' + seat.key + '" aria-label="Decrease ' + seat.name + '">−</button><span class="qty__val">' + qty + '</span><button type="button" class="qty__btn" data-seat-inc="' + seat.key + '" aria-label="Increase ' + seat.name + '">+</button></div>'
+          : '<button type="button" class="child-seat__add" data-seat-inc="' + seat.key + '" aria-label="Add ' + seat.name + '">+</button>';
+        return '' +
+          '<div class="child-seat' + (selected ? ' is-selected' : '') + '">' +
+            '<div class="child-seat__top">' +
+              '<div class="child-seat__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 10V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3"/><path d="M5 10h12v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 16v3M16 16v3"/></svg></div>' +
+              '<div><p class="child-seat__name">' + seat.name + '</p><p class="child-seat__age">' + seat.age + '</p></div>' +
+            '</div>' +
+            '<div class="child-seat__bottom"><span class="child-seat__price">' + formatMoney(seat.price) + ' / item</span>' + control + '</div>' +
+          '</div>';
+      }).join('');
+
+      var signboardError = (detailState._signboardError || "");
+      var signboardClass = signboardError ? " has-error" : "";
+
+      detailEl.innerHTML = '' +
+        '<button type="button" class="vehicle-detail__back" data-detail-back><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px"><path d="M19 12H5M12 5l-7 7 7 7"/></svg><span>Back to vehicles</span></button>' +
+        '<div class="vehicle-detail__card">' +
+          '<div class="vehicle-detail__top">' +
+            '<div class="vehicle-detail__media"><img src="' + escapeHtml(vehicle.image) + '" alt="' + escapeHtml(name) + '"></div>' +
+            '<div class="vehicle-detail__main">' +
+              '<div class="vehicle-detail__badges"><span class="vehicle-detail__badge">' + escapeHtml(vehicle.category) + '</span><span class="vehicle-detail__badge vehicle-detail__badge--muted">' + escapeHtml(vehicle.type) + '</span></div>' +
+              '<h2 class="vehicle-detail__name">' + escapeHtml(name) + '</h2>' +
+              '<p class="vehicle-detail__models">' + escapeHtml(models) + '</p>' +
+              '' +
+            '</div>' +
+            '<div class="vehicle-detail__pricebox">' +
+              discountBadge + oldPrice +
+              '<span class="vehicle-detail__total" data-detail-total>' + formatMoney(total) + '</span>' +
+              '<span class="vehicle-detail__total-label">Total price · all included fees</span>' +
+              '<ul class="vehicle-detail__fees">' + feesHtml + '</ul>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="detail-section">' +
+            '<p class="detail-section__title">Airport service</p>' +
+            '<div class="service-option is-selected" role="group" aria-label="Airport Meet &amp; Greet">' +
+              '<span class="service-option__radio" aria-hidden="true"></span>' +
+              '<div class="service-option__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>' +
+              '<div class="service-option__body">' +
+                '<div class="service-option__row"><span class="service-option__name">Airport Meet &amp; Greet</span><span class="service-option__price is-free">Free</span></div>' +
+                '<p class="service-option__desc">Your driver will wait in the arrivals hall with a signboard and assist with your luggage.</p>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="detail-section">' +
+            '<p class="detail-section__title">Payment method</p>' +
+            '<div class="child-seats" style="grid-template-columns:repeat(2,minmax(0,1fr));">' +
+              '<button type="button" class="child-seat' + (detailState.paymentMethod === "virement" ? ' is-selected' : '') + '" data-payment-method="virement" style="text-align:left;cursor:pointer;">' +
+                '<div class="child-seat__top"><div class="child-seat__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h18v10H3z"/><path d="M7 12h4m-2-2v4M16 12h.01"/></svg></div><div><p class="child-seat__name">Virement</p><p class="child-seat__age">Bank transfer</p></div></div>' +
+              '</button>' +
+              '<button type="button" class="child-seat' + (detailState.paymentMethod === "cash" ? ' is-selected' : '') + '" data-payment-method="cash" style="text-align:left;cursor:pointer;">' +
+                '<div class="child-seat__top"><div class="child-seat__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M17 9V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><rect x="7" y="11" width="14" height="8" rx="2"/><circle cx="14" cy="15" r="1.2"/></svg></div><div><p class="child-seat__name">Cash</p><p class="child-seat__age">Pay the driver directly</p></div></div>' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="detail-section">' +
+            '<div class="signboard-field">' +
+              '<label for="signboard-name">SIGNBOARD NAME <span style="color:#c65348">*</span></label>' +
+              '<input id="signboard-name" name="signboardName" type="text" class="' + signboardClass.trim() + '" placeholder="e.g. Mr. Ahmed Al Falasi" value="' + escapeHtml(detailState.signboard) + '" autocomplete="name" required>' +
+              '<p class="signboard-field__note">The name to display on your driver\'s pickup sign.</p>' +
+            '</div>' +
+          '</div>' +
+
+          '' +
+
+          '<div class="detail-footer">' +
+            '<p class="detail-footer__error" data-detail-error' + (signboardError ? '' : ' hidden') + '>' + escapeHtml(signboardError) + '</p>' +
+            '<button type="button" class="detail-footer__continue" data-detail-continue><span>Continue</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
+          '</div>' +
+        '</div>';
+    }
+
     function updateSelectionSummary(filtered) {
-      var selected = null;
-      for (var i = 0; i < allVehicles.length; i++) {
-        if (allVehicles[i].id === state.vehicle) { selected = allVehicles[i]; break; }
-      }
+      var selected = getSelectedVehicle();
       // if selected is filtered out by passengers (invalid), clear it
       if (selected && !capacityMatches(selected)) {
         selected = null;
@@ -367,23 +522,13 @@
 
       if (selected) {
         if (vehicleEl) vehicleEl.textContent = selected.name + (selected.similar ? " or similar" : "");
-        if (totalEl) totalEl.textContent = formatMoney(finalPrice(selected));
+        if (totalEl) totalEl.textContent = formatMoney(totalPrice(selected));
         if (noteEl) noteEl.textContent = "one way · " + selected.category;
         if (promptEl) promptEl.hidden = true;
         if (continueEl) {
           continueEl.classList.remove("is-disabled");
           continueEl.setAttribute("aria-disabled", "false");
-          var p = new URLSearchParams();
-          p.set("pickup", state.from);
-          p.set("destination", state.to);
-          p.set("date", state.date);
-          p.set("time", state.time);
-          p.set("pax", String(state.passengers));
-          if (state.luggage) p.set("luggage", state.luggage);
-          p.set("vehicleId", selected.id);
-          p.set("vehicleLabel", selected.name + (selected.similar ? " or similar" : ""));
-          p.set("price", String(finalPrice(selected)));
-          continueEl.href = "book.html?" + p.toString();
+          continueEl.href = buildBookUrl(selected);
         }
       } else {
         if (vehicleEl) vehicleEl.textContent = "Choose a vehicle";
@@ -397,6 +542,27 @@
         }
       }
       return selected;
+    }
+
+    function buildBookUrl(selected) {
+      var p = new URLSearchParams();
+      p.set("pickup", state.from);
+      p.set("destination", state.to);
+      p.set("date", state.date);
+      p.set("time", state.time);
+      p.set("pax", String(state.passengers));
+      if (state.luggage) p.set("luggage", state.luggage);
+      p.set("vehicleId", selected.id);
+      p.set("vehicleLabel", selected.name + (selected.similar ? " or similar" : ""));
+      p.set("price", String(totalPrice(selected)));
+      p.set("basePrice", String(finalPrice(selected)));
+      if (detailState.signboard) p.set("signboard", detailState.signboard);
+      p.set("meetGreet", detailState.meetGreet ? "1" : "0");
+      p.set("paymentMethod", detailState.paymentMethod || "virement");
+      if (detailState.infant) p.set("infantSeats", String(detailState.infant));
+      if (detailState.child) p.set("childSeats", String(detailState.child));
+      if (detailState.booster) p.set("boosterSeats", String(detailState.booster));
+      return "book.html?" + p.toString();
     }
 
     function persistState() {
@@ -428,6 +594,8 @@
         countEl.textContent = filtered.length + (filtered.length === 1 ? " vehicle available" : " vehicles available");
       }
 
+      var selected = updateSelectionSummary(filtered);
+
       if (filtered.length === 0) {
         if (emptyEl) {
           emptyEl.hidden = false;
@@ -441,12 +609,14 @@
             if (p) p.textContent = "Try changing the category, vehicle type, or price range to see available options.";
           }
         }
+        var detailEl0 = qs("[data-vehicle-detail]", page);
+        if (detailEl0) { detailEl0.hidden = true; detailEl0.innerHTML = ""; }
       } else {
         if (emptyEl) emptyEl.hidden = true;
-        var selected = updateSelectionSummary(filtered);
         filtered.forEach(function (v) {
           listEl.appendChild(renderVehicleCard(v, selected ? selected.id : ""));
         });
+        renderVehicleDetail(selected);
       }
 
       updateSelectionSummary(filtered);
@@ -476,10 +646,87 @@
       });
 
       page.addEventListener("click", function (event) {
+        var back = event.target.closest("[data-detail-back]");
+        if (back) {
+          state.vehicle = "";
+          render();
+          var list = qs("[data-results-list]", page);
+          if (list) list.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+        var more = event.target.closest("[data-detail-more]");
+        if (more) {
+          detailState.showMore = !detailState.showMore;
+          renderVehicleDetail(getSelectedVehicle());
+          return;
+        }
+        var pm = event.target.closest("[data-payment-method]");
+        if (pm) {
+          detailState.paymentMethod = pm.getAttribute("data-payment-method") || "virement";
+          detailState._signboardError = "";
+          renderVehicleDetail(getSelectedVehicle());
+          updateSelectionSummary();
+          return;
+        }
+        var inc = event.target.closest("[data-seat-inc]");
+        if (inc) {
+          var k = inc.getAttribute("data-seat-inc");
+          if (detailState[k] !== undefined && detailState[k] < 10) { detailState[k]++; renderVehicleDetail(getSelectedVehicle()); updateSelectionSummary(); persistState(); }
+          return;
+        }
+        var dec = event.target.closest("[data-seat-dec]");
+        if (dec) {
+          var k2 = dec.getAttribute("data-seat-dec");
+          if (detailState[k2] !== undefined && detailState[k2] > 0) { detailState[k2]--; renderVehicleDetail(getSelectedVehicle()); updateSelectionSummary(); persistState(); }
+          return;
+        }
+        var cont = event.target.closest("[data-detail-continue]");
+        if (cont) {
+          var selected = getSelectedVehicle();
+          if (!selected) return;
+          var input = qs("#signboard-name", page);
+          var name = input ? input.value.trim() : detailState.signboard.trim();
+          detailState.signboard = name;
+          if (!name) {
+            detailState._signboardError = "Please enter the signboard name before continuing.";
+            renderVehicleDetail(selected);
+            var err = qs("[data-detail-error]", page);
+            if (err) err.hidden = false;
+            var inp = qs("#signboard-name", page);
+            if (inp) { inp.classList.add("has-error"); inp.focus(); }
+            return;
+          }
+          if (!detailState.paymentMethod) {
+            detailState._signboardError = "Please select a payment method before continuing.";
+            renderVehicleDetail(selected);
+            var err2 = qs("[data-detail-error]", page);
+            if (err2) err2.hidden = false;
+            return;
+          }
+          detailState._signboardError = "";
+          window.location.href = buildBookUrl(selected);
+          return;
+        }
         var btn = event.target.closest("[data-select-vehicle]");
-        if (!btn) return;
-        state.vehicle = btn.getAttribute("data-select-vehicle") || "";
+        var card = event.target.closest(".vehicle-card[data-vehicle-id]");
+        var vehicleId = btn ? (btn.getAttribute("data-select-vehicle") || "") : (card ? (card.getAttribute("data-vehicle-id") || "") : "");
+        if (!vehicleId) return;
+        state.vehicle = vehicleId;
         onSelect();
+        window.setTimeout(function () {
+          var detail = qs("[data-vehicle-detail]", page);
+          if (detail && !detail.hidden) detail.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 50);
+      });
+
+      page.addEventListener("input", function (event) {
+        if (event.target && event.target.id === "signboard-name") {
+          detailState.signboard = event.target.value;
+          detailState._signboardError = "";
+          var err = qs("[data-detail-error]", page);
+          if (err) { err.textContent = ""; err.hidden = true; }
+          event.target.classList.remove("has-error");
+        }
       });
 
       var toggle = qs("[data-results-filter-toggle]", page);

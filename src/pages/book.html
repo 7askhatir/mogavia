@@ -123,9 +123,43 @@
             </div>
           </section>
 
-          <section class="form-section" aria-labelledby="booking-confirm-title">
+          <section class="form-section" aria-labelledby="booking-payment-title">
             <div class="form-section__head">
               <span class="form-section__num" aria-hidden="true">04</span>
+              <h3 class="form-section__title" id="booking-payment-title">Payment method</h3>
+            </div>
+            <p class="form-section__hint">Choose how you would like to pay for your transfer.</p>
+
+            <div class="payment-methods-choice" data-payment-method-options>
+              <label class="payment-method is-selected">
+                <input type="radio" name="paymentMethod" value="virement" checked>
+                <span class="payment-method__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h18v10H3z"/><path d="M7 12h4m-2-2v4M16 12h.01"/></svg>
+                </span>
+                <span class="payment-method__body">
+                  <span class="payment-method__name">Virement</span>
+                  <span class="payment-method__desc">Bank transfer</span>
+                </span>
+              </label>
+              <label class="payment-method">
+                <input type="radio" name="paymentMethod" value="cash">
+                <span class="payment-method__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M17 9V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><rect x="7" y="11" width="14" height="8" rx="2"/><circle cx="14" cy="15" r="1.2"/></svg>
+                </span>
+                <span class="payment-method__body">
+                  <span class="payment-method__name">Cash</span>
+                  <span class="payment-method__desc">Pay the driver directly</span>
+                </span>
+              </label>
+            </div>
+
+            <p class="payment-cash-note" data-payment-method-note>You can pay by bank transfer (virement) or cash. We’ll confirm the details after your request.</p>
+            <p class="field__error" data-payment-error hidden></p>
+          </section>
+
+          <section class="form-section" aria-labelledby="booking-confirm-title">
+            <div class="form-section__head">
+              <span class="form-section__num" aria-hidden="true">05</span>
               <h3 class="form-section__title" id="booking-confirm-title" data-i18n="book.section4.title">Confirm your request</h3>
             </div>
             <div class="field field--full">
@@ -136,7 +170,8 @@
               <p class="field__error" data-error-for="consent" hidden></p>
             </div>
             <p class="form-note" data-i18n="book.formNote">Your request is saved in this browser and opens in WhatsApp or email. Your booking is confirmed only when we reply with the vehicle and final price.</p>
-            <button class="btn btn--primary btn--block" type="submit" data-i18n="booking.submit">Send booking request</button>
+            <button class="btn btn--primary btn--block" type="submit" data-payment-submit hidden>Proceed to secure payment</button>
+            <button class="btn btn--primary btn--block" type="button" data-whatsapp-request style="margin-top:0;" data-i18n="booking.submit">Send booking request</button>
             <p class="form-status" data-booking-status hidden></p>
           </section>
         </form>

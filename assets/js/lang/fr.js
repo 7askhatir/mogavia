@@ -103,7 +103,7 @@ window.TTE_STRINGS.fr = {
   "common.indicative": "Prix indicatif, confirmé avant le voyage.",
 
   "home.hero.eyebrow": "Voyage privé · Essaouira, Maroc",
-  "home.hero.title": "Transferts en taxi privé<br>&amp; excursions au <em>Maroc</em>",
+  "home.hero.title": "Transferts en taxi privé<br>&amp; excursions à <em>Essaouira</em>",
   "home.hero.sub": "Voyagez confortablement et découvrez le Maroc avec un chauffeur professionnel. Véhicules privés, prix clairs et service de porte à porte depuis Essaouira.",
   "home.hero.book": "Réserver votre taxi",
   "home.hero.explore": "Découvrir nos excursions",

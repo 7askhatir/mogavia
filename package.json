@@ -1,0 +1,11 @@
+{
+  "name": "taxi-tours-essaouira",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Taxi Tours Essaouira static site + minimal secure payment backend",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server/index.js",
+    "dev": "node server/index.js"
+  }
+}

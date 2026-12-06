@@ -103,7 +103,7 @@ window.TTE_STRINGS.en = {
   "common.indicative": "Indicative price, confirmed before travel.",
 
   "home.hero.eyebrow": "Private travel · Essaouira, Morocco",
-  "home.hero.title": "Private Taxi Transfers<br>&amp; Excursions in <em>Morocco</em>",
+  "home.hero.title": "Private Taxi Transfers<br>&amp; Excursions in <em>Essaouira</em>",
   "home.hero.sub": "Travel in comfort and discover Morocco with a professional driver. Private vehicles, clear prices and door-to-door service from Essaouira.",
   "home.hero.book": "Book your taxi",
   "home.hero.explore": "Explore our excursions",

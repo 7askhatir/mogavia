@@ -1,0 +1,38 @@
+<section class="page-hero">
+  <div class="page-hero__media">
+    <img src="assets/img/book-hero-960.jpg" srcset="assets/img/book-hero-960.jpg 960w, assets/img/book-hero-1600.jpg 1600w" sizes="100vw" width="960" height="497" alt="A private car waiting on a quiet road in Morocco" fetchpriority="high" decoding="async">
+  </div>
+  <div class="container page-hero__inner">
+    <p class="eyebrow">Secure payment</p>
+    <h1>Payment status</h1>
+    <p class="page-hero__sub">We are checking your payment and booking confirmation.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="booking-form-wrap" style="max-width:760px;margin-inline:auto;" data-payment-status-page>
+      <p class="small muted" data-payment-status-message>Checking payment status…</p>
+      <div data-payment-status-card hidden>
+        <h2 data-payment-status-title>Booking confirmation</h2>
+        <p data-payment-status-text></p>
+        <dl class="summary-rows" style="margin-top:18px;">
+          <div class="summary-row"><dt>Reference</dt><dd data-ps-ref>—</dd></div>
+          <div class="summary-row"><dt>Route</dt><dd data-ps-route>—</dd></div>
+          <div class="summary-row"><dt>Date &amp; time</dt><dd data-ps-datetime>—</dd></div>
+          <div class="summary-row"><dt>Vehicle</dt><dd data-ps-vehicle>—</dd></div>
+          <div class="summary-row"><dt>Passengers</dt><dd data-ps-pax>—</dd></div>
+          <div class="summary-row"><dt>Total</dt><dd data-ps-total>—</dd></div>
+          <div class="summary-row"><dt>Paid now</dt><dd data-ps-paid>—</dd></div>
+          <div class="summary-row"><dt>Remaining balance</dt><dd data-ps-balance>—</dd></div>
+          <div class="summary-row"><dt>Payment status</dt><dd data-ps-status>—</dd></div>
+        </dl>
+        <p class="form-note" style="margin-top:18px;" data-ps-note></p>
+        <div class="link-row" style="margin-top:18px;">
+          <a class="btn btn--primary" href="index.html">Back to home</a>
+          <a class="btn btn--secondary" href="https://wa.me/{{WHATSAPP}}" target="_blank" rel="noopener" data-wa data-wa-message="wa.general">WhatsApp us</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

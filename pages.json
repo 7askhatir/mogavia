@@ -167,6 +167,21 @@
       "sitemap": { "priority": "0.9", "changefreq": "monthly" }
     },
     {
+      "slug": "payment-return.html",
+      "file": "payment-return",
+      "page": "payment-return",
+      "title": "Payment Status | Taxi Tours Essaouira",
+      "description": "Check the status of your secure payment and booking confirmation.",
+      "ogTitle": "Payment Status | Taxi Tours Essaouira",
+      "ogImage": "book-hero-960.jpg",
+      "ogWidth": 960,
+      "ogHeight": 497,
+      "preload": "",
+      "robots": "noindex,nofollow",
+      "bodyClass": "page-payment-return",
+      "sitemap": null
+    },
+    {
       "slug": "terms.html",
       "file": "terms",
       "page": "terms",
